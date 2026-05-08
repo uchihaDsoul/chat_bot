@@ -2,20 +2,18 @@ let prompt = document.querySelector("#prompt")
 let submit = document.querySelector("#submit")
 let chatContainer = document.querySelector("#chat-container")
 let imagebtn = document.querySelector("#image")
-let image= document.querySelector("#image img")
-let imageinput=document.querySelector("#image input")
+let image = document.querySelector("#image img")
+let imageinput = document.querySelector("#image input")
 
 
-const Api_Url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyCHEdadkb5EBuTvBLqMZ9th1V0o82HbI34"
-
+// script.js
+const Api_Url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`
 let user = {
     message: null,
-    file:{
-    mime_type: null,
-    data: null
-  }
-    
-  
+    file: {
+        mime_type: null,
+        data: null
+    }
 }
 
 
@@ -28,8 +26,9 @@ async function generateResponse(aiChatBox) {
         body: JSON.stringify({
             contents: [
                 {
-                    parts: [{ text: user.message },(user.file.data?[{"inline_data":user.file}]:[])
-
+                    parts: [
+                        { text: user.message },
+                        ...(user.file.data ? [{ "inline_data": user.file }] : [])
                     ]
                 }
             ]
@@ -39,37 +38,34 @@ async function generateResponse(aiChatBox) {
     try {
         let response = await fetch(Api_Url, RequestOption)
 
-        // ❗ HTTP error check
-        if (!response.ok) {
-            throw new Error("API Error: " + response.status)
-        }
-
         let data = await response.json()
-        console.log(data) // debug
+        console.log("Full API response:", data)
+
+        if (!response.ok) {
+            let errMsg = data?.error?.message || "HTTP Error: " + response.status
+            aiChatBox.querySelector(".ai-chat-area").innerHTML = "⚠️ API Error: " + errMsg
+            return
+        }
 
         let apiResponse = "No response from AI"
 
-        
         if (data.candidates && data.candidates.length > 0) {
-            apiResponse = data.candidates[0].content.parts[0].text
-                .replace(/\*\*(.*?)\*\*/g, "$1")
-                .trim()
-        } 
-        else if (data.error) {
-            apiResponse = data.error.message
+            apiResponse = marked.parse(data.candidates[0].content.parts[0].text.trim())
+        } else if (data.error) {
+            apiResponse = "⚠️ " + data.error.message
         }
 
         aiChatBox.querySelector(".ai-chat-area").innerHTML = apiResponse
 
     } catch (error) {
-        console.log(error)
-        aiChatBox.querySelector(".ai-chat-area").innerHTML = "Error fetching response"
+        console.error("Fetch error:", error)
+        aiChatBox.querySelector(".ai-chat-area").innerHTML = "⚠️ Network Error: " + error.message
     }
-    finally{
-        chatContainer.scrollTo({top:chatContainer.scrollHeight,behavior:"smooth"})
-        image.src='image.svg'
+    finally {
+        chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "smooth" })
+        image.src = 'image.svg'
         image.classList.remove("choose")
-        user.file={}
+        user.file = {}
     }
 }
 
@@ -81,6 +77,7 @@ function createChatBox(html, classes) {
 }
 
 function handleChatResponse(usermessage) {
+    if (!usermessage.trim()) return
     user.message = usermessage
 
     let html = `
@@ -95,7 +92,7 @@ ${user.file.data ? `<img src="data:${user.file.mime_type};base64,${user.file.dat
     let userChatBox = createChatBox(html, "user-chat-box")
     chatContainer.appendChild(userChatBox)
 
-    chatContainer.scrollTo({top:chatContainer.scrollHeight,behavior:"smooth"})
+    chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "smooth" })
 
     setTimeout(() => {
         let html = `
@@ -119,28 +116,27 @@ prompt.addEventListener("keydown", (e) => {
         handleChatResponse(prompt.value)
     }
 })
-submit.addEventListener("click",()=>{
+
+submit.addEventListener("click", () => {
     handleChatResponse(prompt.value)
 })
-imageinput.addEventListener("change",()=>{
-    const file=imageinput.files[0]
-    if(!file)return
-    let reader=new FileReader()
-    reader.onload=(e)=>{
-        let base64string=e.target.result.split(",")[1]
-        user.file={
-        mime_type: file.type,
-        data: base64string
+
+imageinput.addEventListener("change", () => {
+    const file = imageinput.files[0]
+    if (!file) return
+    let reader = new FileReader()
+    reader.onload = (e) => {
+        let base64string = e.target.result.split(",")[1]
+        user.file = {
+            mime_type: file.type,
+            data: base64string
         }
         image.src = `data:${user.file.mime_type};base64,${user.file.data}`
         image.classList.add("choose")
-    
     }
-    
-
     reader.readAsDataURL(file)
 })
 
-imagebtn.addEventListener("click",()=>{
+imagebtn.addEventListener("click", () => {
     imagebtn.querySelector("input").click()
 })
